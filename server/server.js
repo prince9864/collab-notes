@@ -8,7 +8,8 @@ const { randomUUID } = require("crypto");
 const { Server } = require("socket.io");
 
 const PORT = process.env.PORT || 5000;
-const DATA_FILE = path.join(__dirname, "notes.json");
+const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, "notes.json");
+const CLIENT_DIST = path.join(__dirname, "..", "client", "dist");
 
 const app = express();
 app.use(cors());
@@ -90,5 +91,14 @@ io.on("connection", (socket) => {
   console.log("client connected:", socket.id);
   socket.on("disconnect", () => console.log("client left:", socket.id));
 });
+
+// Serve built React frontend in production when client/dist exists
+if (fs.existsSync(CLIENT_DIST)) {
+  app.use(express.static(CLIENT_DIST));
+  app.get("*", (req, res, next) => {
+    if (req.path.startsWith("/notes") || req.path.startsWith("/socket.io")) return next();
+    res.sendFile(path.join(CLIENT_DIST, "index.html"));
+  });
+}
 
 server.listen(PORT, () => console.log(`API + Socket.io running on http://localhost:${PORT}`));
